@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>DCL BNB Staking Explorer · DCL 质押生态数据面板</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20width='16'%20height='16'%20rx='3'%20fill='%23a78bfa'/%3E%3Cpath%20d='M4%2011l2.5-5%202.5%205%20M9%2011l2.5-5%202.5%205'%20stroke='%23000'%20stroke-width='1.2'%20fill='none'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="hdr">
+      <div class="hdr-left">
+        <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#a78bfa"/><path d="M4 11l2.5-5 2.5 5 M9 11l2.5-5 2.5 5" stroke="#000" stroke-width="1.2" fill="none"/></svg>
+        <h1>DCL BNB Staking Explorer</h1>
+        <span class="chain-pill">DCL 质押生态 · BSC Mainnet</span>
+      </div>
+      <div class="hdr-right">
+        <span id="rpc-ping" class="meta">RPC: --</span>
+        <span id="blk-now" class="meta">Block: --</span>
+        <button id="refresh" class="btn">⟳ Refresh</button>
+      </div>
+    </header>
+
+    <!-- RPC 通道健康状态栏 -->
+    <div class="rpc-strip">
+      <span class="rpc-strip-label">RPC 通道白名单 (官方直连 + 可信第三方, 自动故障转移)</span>
+      <div id="rpc-channels" class="rpc-channels"><span class="meta">探测中…</span></div>
+    </div>
+
+    <main class="grid">
+
+      <!-- ═══ ① 合约地址 + 全网统计 ═══ -->
+      <section class="card card-wide">
+        <div class="card-hd"><span class="dot" style="background:#a78bfa"></span><h2>合约地址 (8/17 正式部署)</h2></div>
+        <div class="pair-rows">
+          <div class="pair-row">
+            <span class="rk">S</span>
+            <input id="addr-staking" class="addr-in" value="0x93930e7e7c4689833f1888252c931f7c64adb0fd" spellcheck="false" />
+            <button data-copy-for="addr-staking" class="btn-ghost">copy</button>
+          </div>
+          <div class="pair-row">
+            <span class="rk">V</span>
+            <input id="addr-view" class="addr-in" value="0x1f9f9b62086a0c643637303ca44406f0f84cc462" spellcheck="false" />
+            <button data-copy-for="addr-view" class="btn-ghost">copy</button>
+          </div>
+          <div class="pair-row">
+            <span class="rk">D</span>
+            <input id="addr-dcl" class="addr-in" value="0x8b4eb0d60b079399c2b2175febdef87b8b49eedf" spellcheck="false" />
+            <button data-copy-for="addr-dcl" class="btn-ghost">copy</button>
+          </div>
+        </div>
+        <div class="kv-grid" id="global-stats">
+          <div class="kv"><label>全网用户</label><code id="gs-total-users">--</code></div>
+          <div class="kv"><label>合约 BNB 余额</label><code id="gs-balance">--</code></div>
+          <div class="kv"><label>合约状态</label><code id="gs-paused">--</code></div>
+          <div class="kv"><label>押单周期 (cycle)</label><code id="gs-cycle">--</code></div>
+          <div class="kv"><label>每轮利息 (5天)</label><code id="gs-rate">--</code></div>
+          <div class="kv"><label>组 LP 比例</label><code id="gs-lp">--</code></div>
+          <div class="kv"><label>入金范围</label><code id="gs-minstake">--</code></div>
+          <div class="kv"><label>Owner (多签)</label><code id="gs-owner">--</code></div>
+        </div>
+        <div class="kv-grid" style="margin-top:2px" id="daily-grid">
+          <div class="kv" style="border-color:rgba(39,209,143,.35)"><label>今日新增业绩 (合约teamVolume口径)</label><code id="daily-today">--</code></div>
+          <div class="kv" style="border-color:rgba(240,185,11,.35)"><label>昨日新增业绩 (合约teamVolume口径)</label><code id="daily-yesterday">--</code></div>
+          <div class="kv" style="border-color:rgba(91,140,255,.35)"><label>今日质押流水 (Staked本金全额)</label><code id="daily-today-flow">--</code></div>
+          <div class="kv" style="border-color:rgba(176,107,255,.35)"><label>昨日质押流水 (Staked本金全额)</label><code id="daily-yesterday-flow">--</code></div>
+        </div>
+        <div class="sec-h-row">
+          <h3 class="sec-h" style="margin-bottom:4px">V1–V8 团队等级 (阈值 / 团队奖 / DCL 奖励 / 名额)</h3>
+          <div class="threshold-row" id="gs-thresholds"></div>
+        </div>
+      </section>
+
+      <!-- ═══ ② 钱包地址查询 (会员权限: 仅本人+伞下) ═══ -->
+      <section class="card card-wide query-card">
+        <div class="card-hd"><span class="dot" style="background:#5b8cff"></span><h2>用户查询</h2><span class="meta">会员登录后，仅可查询本人及伞下成员业绩</span></div>
+
+        <!-- 会员登录区 (钱包签名优先, 明文地址兜底) -->
+        <div class="me-box">
+          <div class="pair-row">
+            <span class="rk">🔑</span>
+            <button id="btn-wallet" class="btn btn-wallet">🔗 连接钱包签名登录（推荐 · 验证地址所有权）</button>
+          </div>
+          <div class="pair-row">
+            <span class="rk">M</span>
+            <input id="addr-me" class="addr-in" placeholder="0x… 明文地址登录（不验证所有权）" spellcheck="false" />
+            <button id="btn-login" class="btn btn-me">🔐 明文登录</button>
+          </div>
+          <div id="me-status" class="query-status">推荐钱包签名登录；明文登录仅选择查看身份，不验证地址所有权</div>
+          <div id="me-addr" class="me-addr meta" style="display:none"></div>
+        </div>
+
+        <div class="q-div"></div>
+
+        <!-- 目标查询区 -->
+        <div class="pair-row">
+          <span class="rk">U</span>
+          <input id="addr-user" class="addr-in" placeholder="0x… 要查询的钱包地址（本人或伞下）" spellcheck="false" />
+          <button id="btn-query" class="btn btn-query">🔍 查询</button>
+        </div>
+        <div id="query-status" class="query-status">请先登录会员钱包</div>
+      </section>
+
+      <!-- ═══ ③ 投资信息 ═══ -->
+      <section class="card card-wide" id="panel-invest" style="display:none">
+        <div class="card-hd"><span class="dot" style="background:#27d18f"></span><h2>投资信息 · 当前押单</h2><span id="inv-user" class="meta"></span></div>
+
+        <div class="kv-grid" id="inv-grid">
+          <div class="kv"><label>押单本金 (99%, 1%组LP)</label><code id="inv-principal">--</code></div>
+          <div class="kv"><label>到期利息 (5%/轮)</label><code id="inv-interest">--</code></div>
+          <div class="kv"><label>复投门槛 (≥前笔全额)</label><code id="inv-next">--</code></div>
+          <div class="kv"><label>押单开始</label><code id="inv-start">--</code></div>
+          <div class="kv"><label>剩余时间</label><code id="inv-remaining">--</code></div>
+          <div class="kv"><label>押单状态</label><code id="inv-zeroed">--</code></div>
+        </div>
+
+        <h3 class="sec-h">3 倍退出进度 <span id="inv-progress-label" class="meta"></span></h3>
+        <div class="progress-bar"><div id="inv-progress" class="progress-fill"></div></div>
+
+        <div class="kv-grid" id="inv-acc-grid">
+          <div class="kv"><label>历史最高押金</label><code id="inv-maxstake">--</code></div>
+          <div class="kv"><label>累计毛利</label><code id="inv-gross">--</code></div>
+          <div class="kv"><label>累计净收益</label><code id="inv-net">--</code></div>
+          <div class="kv"><label>累计已缴税</label><code id="inv-tax">--</code></div>
+          <div class="kv"><label>待收利息</label><code id="inv-pending">--</code></div>
+          <div class="kv"><label>是否注册</label><code id="inv-exists">--</code></div>
+        </div>
+      </section>
+
+      <!-- ═══ ④ 业绩概览 ═══ -->
+      <section class="card card-wide" id="panel-perf" style="display:none">
+        <div class="card-hd"><span class="dot" style="background:#b06bff"></span><h2>业绩概览</h2><span id="perf-user" class="meta"></span></div>
+        <div class="perf-badges" id="perf-badges"></div>
+        <div class="kv-grid" id="perf-grid">
+          <div class="kv"><label>等级 Rank</label><code id="perf-rank">--</code></div>
+          <div class="kv"><label>层级 Level</label><code id="perf-level">--</code></div>
+          <div class="kv"><label>上级推荐人</label><code id="perf-referrer">--</code></div>
+          <div class="kv"><label>团队总业绩</label><code id="perf-teamvol">--</code></div>
+          <div class="kv"><label>小市场业绩</label><code id="perf-minvol">--</code></div>
+          <div class="kv"><label>直推数</label><code id="perf-refcount">--</code></div>
+          <div class="kv"><label>累计推荐奖</label><code id="perf-totalref">--</code></div>
+          <div class="kv"><label>累计团队奖</label><code id="perf-totalteam">--</code></div>
+          <div class="kv"><label>累计全网分红</label><code id="perf-totalnet">--</code></div>
+          <div class="kv" style="border-color:rgba(167,139,250,.35)"><label>分红待领 (V4-V8)</label><code id="perf-pending-net">--</code></div>
+          <div class="kv" style="border-color:rgba(39,209,143,.35)"><label>今日团队新增业绩 (100层,teamVolume口径)</label><code id="daily-user-today">--</code></div>
+          <div class="kv" style="border-color:rgba(240,185,11,.35)"><label>昨日团队新增业绩 (100层,teamVolume口径)</label><code id="daily-user-yesterday">--</code></div>
+        </div>
+      </section>
+
+      <!-- ═══ ⑤ 直推详情 ═══ -->
+      <section class="card card-wide" id="panel-refs" style="display:none">
+        <div class="card-hd"><span class="dot" style="background:#ff8a3b"></span><h2>直推详细信息</h2><span id="refs-count" class="meta">--</span></div>
+        <div class="ref-list" id="refs-list"></div>
+        <div id="refs-empty" class="empty" style="display:none">该地址暂无直推下级</div>
+      </section>
+
+      <!-- ═══ ⑥ 团队详情 ═══ -->
+      <section class="card card-wide" id="panel-team" style="display:none">
+        <div class="card-hd"><span class="dot" style="background:#ff5a5a"></span><h2>团队详细信息 (递归100层)</h2><span id="team-total" class="meta">--</span></div>
+        <div class="team-levels" id="team-levels"></div>
+      </section>
+
+    </main>
+
+    <footer class="ftr">
+      <span>DCL 质押生态 · 5天/轮 5%利息 · 1%组LP · 9代推荐 · V1-V8团队奖 · V4-V8分红 · 3倍出局 · ABI on-chain verified · Pure static</span>
+    </footer>
+
+    <script type="module" src="./app.js?v=20260820-dcl-v1"></script>
+  </body>
+</html>
