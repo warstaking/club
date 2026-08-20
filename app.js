@@ -1,16 +1,16 @@
 // ============================================================================
-// DCL BNB Staking Explorer — BSC DCL 质押生态数据面板
+// WAR BNB Staking Explorer — BSC WAR 质押生态数据面板
 //
 // 合约映射（2026-08-17 正式部署, 已用 eth_call + eth_getLogs 双向验证）:
 //   BNBStaking     = 0x93930e7e7c4689833f1888252c931f7c64adb0fd (主业务, 押单/复投/推荐/团队/分红/组LP)
 //   BNBStakingViewer = 0x1f9f9b62086a0c643637303ca44406f0f84cc462 (只读视图层, 批量查询)
-//   DCLToken       = 0x8b4eb0d60b079399c2b2175febdef87b8b49eedf (DCL 代币, 2亿总量)
-//   Treasury       = 0xc980d0e23517be01c210b615baecac8eed5f7bc9 (DCL 奖励拉取)
+//   DCLToken       = 0x8b4eb0d60b079399c2b2175febdef87b8b49eedf (WAR 代币, 2亿总量)
+//   Treasury       = 0xc980d0e23517be01c210b615baecac8eed5f7bc9 (WAR 奖励拉取)
 //   SwapEngine     = 0x8c740a191374321290870f14901d276a84f1196a (税收兑换注入质押池)
 //
 // 业务模型 (与 D:\A1\src 模块化合约严格对齐):
 //   5天/轮 5%毛利(1%/天) · 押单制(每钱包单订单, 复投≥前笔全额) · 1%组LP(实际质押99%)
-//   0.2-20 BNB 入金 · 3倍出局 · 9代推荐(1代8%/2代5%/3-9代1%) · V1-V8团队奖+额外DCL奖励
+//   0.2-20 BNB 入金 · 3倍出局 · 9代推荐(1代8%/2代5%/3-9代1%) · V1-V8团队奖+额外WAR奖励
 //   V4-V8全网分红(2%利息池均分, 0.001 BNB触发领取) · 总拨比200%(用户90+A5+B5+C10+D10+推荐20+团队50+分红10)
 //
 // 安全架构:
@@ -84,8 +84,8 @@ const RPC_WHITELIST = [
 // ── 合约地址 (2026-08-17 正式部署, broadcast/Deploy.s.sol 核验) ──────────
 const STAKING  = "0x93930e7e7c4689833f1888252c931f7c64adb0fd";  // BNBStaking (主业务)
 const VIEWER   = "0x1f9f9b62086a0c643637303ca44406f0f84cc462";  // BNBStakingViewer (批量只读)
-const DCL_TOKEN = "0x8b4eb0d60b079399c2b2175febdef87b8b49eedf"; // DCL 代币
-const TREASURY = "0xc980d0e23517be01c210b615baecac8eed5f7bc9";   // 国库 (DCL奖励拉取)
+const DCL_TOKEN = "0x8b4eb0d60b079399c2b2175febdef87b8b49eedf"; // WAR 代币 (合约变量名保持 DCL_TOKEN)
+const TREASURY = "0xc980d0e23517be01c210b615baecac8eed5f7bc9";   // 国库 (WAR奖励拉取)
 const BNI_TOKEN = "0x209E1C94a88318E2eAE570bCE87936589a90FffF";  // 外部 BNI 代币
 const MULTISIG  = "0x020570a0d1c1baabbd99b23f97e1e767d93343dc"; // 链上 owner / 多签 (8/17 转移)
 const BP_DIV  = 10000n;
@@ -355,7 +355,7 @@ async function loadGlobalStats() {
   $("#gs-minstake").textContent = (minStake != null && maxStake != null) ? `${formatEther(minStake)} ~ ${formatEther(maxStake)} BNB` : "--";
   $("#gs-owner").textContent = owner ? fmtAddr(getAddress(owner)) : "--";
 
-  // 团队等级门槛 (V1-V8): 阈值 / 团队奖BP / DCL奖励 / 名额 / 已锁名额 / 分红池成员(V4-V8)
+  // 团队等级门槛 (V1-V8): 阈值 / 团队奖BP / WAR奖励 / 名额 / 已锁名额 / 分红池成员(V4-V8)
   const th = $("#gs-thresholds");
   th.innerHTML = "";
   for (let i = 1; i <= 8; i++) {
@@ -367,7 +367,7 @@ async function loadGlobalStats() {
     const chip = document.createElement("span");
     chip.className = "th-chip";
     chip.textContent =
-      `V${i}: ${formatEther(v[0])} BNB · 团队奖${Number(v[1]) / 100}% · ${Number(v[2]) / 1e18} DCL (${v[3]}名额/已锁${v[4]})`
+      `V${i}: ${formatEther(v[0])} BNB · 团队奖${Number(v[1]) / 100}% · ${Number(v[2]) / 1e18} WAR (${v[3]}名额/已锁${v[4]})`
       + (memberCount != null ? ` · 分红池${memberCount}人` : "");
     th.appendChild(chip);
   }
@@ -1129,7 +1129,7 @@ async function walletLogin() {
     // 签名在场证明: 对含地址+随机码+时间戳的消息 personal_sign, 本地恢复地址比对
     const nonce = Math.random().toString(36).slice(2, 10);
     const ts = Math.floor(Date.now() / 1000);
-    const message = `DCL Staking Explorer 登录验证\n地址: ${me}\n随机码: ${nonce}\n时间: ${ts}`;
+    const message = `WAR Staking Explorer 登录验证\n地址: ${me}\n随机码: ${nonce}\n时间: ${ts}`;
     status.textContent = "✍️ 请在钱包中签名确认所有权…";
     const sig = await eth.request({ method: "personal_sign", params: [message, me] });
     if (seq !== loginSeq) return;
