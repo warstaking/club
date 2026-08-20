@@ -35,17 +35,19 @@ import {
 
 // ═══ 部署白名单门卫 (密文校验, 非白名单地址一律拒绝运行) ════════════════════
 // 白名单地址以 SHA-256 密文(不可逆)形式存储, 代码中不出现明文地址。
-// 运行时对当前访问地址「规范化(origin + 去尾斜杠路径)」计算相同哈希比对。
+// 运行时对当前访问地址「规范化(origin + 原样路径)」计算相同哈希比对。
+// 规则: 白名单末尾【必须带斜杠】—— 无尾斜杠的同地址同样拒绝 (严格匹配 /club/)。
+// 当前白名单: https://warstaking.github.io/club/  (GitHub Pages 部署地址)
 // 目的: 仅授权地址可部署/运行本应用; 其他任何部署地址直接阻止, 防止复制部署/白嫖。
 // 说明: 这是"部署环境约束"级防护(防误部署/防白嫖); 纯前端无法阻止技术用户提取逻辑,
 //       哈希密文仅保证白名单地址不以明文出现在代码中, 且难以被扫描识别。
-// 更换白名单: 见 _tmp_hash.mjs 计算方法, 或注释内参考值。
-const WL_ALLOWED_HASH = "0xce78b813cd1e7d0fe02608f5636727b9725948ef77309a31df5d6deb5740d48a";
+// 更换白名单: 见 DEPLOYMENT_SECURITY.md 第6节 (sha256(stringToHex(norm(url)))), norm 保留尾斜杠。
+const WL_ALLOWED_HASH = "0x2e61054553dfd9b8adc1307084aed9934a1e7e2b0a08cb99b69ff11d142a95ef";
 const wlNormalize = (u) => {
   try {
     const p = new URL(u);
-    const path = p.pathname.replace(/\/+$/, "") || "/";
-    return (p.origin + path).toLowerCase();
+    // 末尾必须带斜杠: 保留 pathname 原样(含尾斜杠), 不做 trim —— 无尾斜杠地址不算白名单
+    return (p.origin + p.pathname).toLowerCase();
   } catch { return ""; }
 };
 if (sha256(stringToHex(wlNormalize(window.location.href))) !== WL_ALLOWED_HASH) {
