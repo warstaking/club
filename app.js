@@ -355,22 +355,25 @@ async function loadGlobalStats() {
   $("#gs-minstake").textContent = (minStake != null && maxStake != null) ? `${formatEther(minStake)} ~ ${formatEther(maxStake)} BNB` : "--";
   $("#gs-owner").textContent = owner ? fmtAddr(getAddress(owner)) : "--";
 
-  // 团队等级门槛 (V1-V8): 阈值 / 团队奖BP / WAR奖励 / 名额 / 已锁名额 / 分红池成员(V4-V8)
+  // 团队等级门槛 (V1-V8): 阈值 / 团队奖BP / WAR奖励 / 名额 / 已锁名额
+  // 达标地址数【不公开】—— 每个 chip 末尾挂 .th-mem 占位, 登录后仅本人已达等级(V1..rank)可见
   const th = $("#gs-thresholds");
   th.innerHTML = "";
   for (let i = 1; i <= 8; i++) {
     const v = await safe(() => client.readContract({ address: VIEWER, abi: viewerAbi, functionName: "getTeamTierInfo", args: [i] }));
     if (!v) break;
-    const memberCount = i >= 4
-      ? await safe(() => client.readContract({ address: VIEWER, abi: viewerAbi, functionName: "getNetworkMemberCount", args: [i] }))
-      : null;
     const chip = document.createElement("span");
     chip.className = "th-chip";
-    chip.textContent =
+    chip.appendChild(document.createTextNode(
       `V${i}: ${formatEther(v[0])} BNB · 团队奖${Number(v[1]) / 100}% · ${Number(v[2]) / 1e18} WAR (${v[3]}名额/已锁${v[4]})`
-      + (memberCount != null ? ` · 分红池${memberCount}人` : "");
+    ));
+    const mem = document.createElement("span");
+    mem.className = "th-mem";
+    mem.textContent = " · 🔒 达标数登录后可见";
+    chip.appendChild(mem);
     th.appendChild(chip);
   }
+  if (myAddress) await renderTierMembers();   // 已登录: 刷新达标数 (仅已达等级)
 
   // 全网今日/昨日新增业绩
   await loadDailyGlobal();
@@ -1055,7 +1058,35 @@ async function loadDailyForUser(user) {
 //   查询未命中且缓存过期时强制刷新, 保证新加入的下级立即可查。
 let myAddress = null;          // 当前登录会员 (checksum 地址)
 let myTeamCache = null;        // { members:Set<lowercase>, at:ms }
+let myRank = 0;                // 当前登录会员等级 (V1-V8, 0=未达标); 等级达标地址数权限展示用
 const MY_TEAM_TTL = 120_000;
+
+// ── 等级达标地址数 (权限展示) ───────────────────────────────────────────────
+// 规则: ① 达标地址数不再公开(首屏不展示); ② 仅登录会员「已达等级 V1..myRank」可见;
+//       ③ 未达标等级显示"未达标不可查"; ④ 未登录一律"🔒 登录后可见"。
+// 说明: 达标数来自 Viewer.getNetworkMemberCount(rank) (链上公开读函数),
+//       纯前端只能做显示层权限控制, 无法阻止技术用户直接调用 RPC 查询该值。
+async function fetchMyRank(me) {
+  const si = await safe(() => client.readContract({ address: VIEWER, abi: viewerAbi, functionName: "getUserStakeInfo", args: [me] }), null);
+  return si ? Number(si[9]) : 0;   // rank = getUserStakeInfo 第 10 项
+}
+async function renderTierMembers() {
+  const th = $("#gs-thresholds");
+  if (!th) return;
+  const chips = th.querySelectorAll(".th-chip");
+  for (let i = 1; i <= 8; i++) {
+    const chip = chips[i - 1];
+    const memEl = chip && chip.querySelector(".th-mem");
+    if (!memEl) continue;
+    if (!myAddress) { memEl.textContent = " · 🔒 达标数登录后可见"; continue; }
+    if (i <= myRank) {
+      const n = await safe(() => client.readContract({ address: VIEWER, abi: viewerAbi, functionName: "getNetworkMemberCount", args: [i] }), null);
+      memEl.textContent = n != null ? ` · 达标 ${n} 人` : " · 达标 --";
+    } else {
+      memEl.textContent = " · 未达标不可查";
+    }
+  }
+}
 
 // 登录: 校验地址格式 → 校验会员资格 → 建立伞下成员缓存
 let loginSeq = 0;
@@ -1084,10 +1115,12 @@ async function loginMe() {
 
   // 建立伞下成员图 (BFS 100 层)
   myAddress = me;
+  myRank = await fetchMyRank(me);
   myTeamCache = null;
   const members = await getTeamMembers(me);
   if (seq !== loginSeq) return;
   myTeamCache = { members: new Set(members.map((m) => m.toLowerCase())), at: Date.now() };
+  await renderTierMembers();   // 刷新等级达标地址数 (仅本人已达等级可见)
 
   status.textContent = `✅ 明文登录成功 · ${me}（未验证所有权）`;
   status.className = "query-status ok";
@@ -1138,10 +1171,12 @@ async function walletLogin() {
 
     // 建立伞下成员图
     myAddress = me;
+    myRank = await fetchMyRank(me);
     myTeamCache = null;
     const members = await getTeamMembers(me);
     if (seq !== loginSeq) return;
     myTeamCache = { members: new Set(members.map((m) => m.toLowerCase())), at: Date.now() };
+    await renderTierMembers();   // 刷新等级达标地址数 (仅本人已达等级可见)
 
     status.textContent = `✅ 钱包签名登录成功 · ${me}`;
     status.className = "query-status ok";

@@ -64,6 +64,8 @@ code{font-family:var(--mono);color:#cdd6e6;font-size:12px}
 .sec-h{font-size:12px;color:var(--fg-dim);margin:16px 0 8px;padding-bottom:6px;border-bottom:1px dashed var(--bd2);letter-spacing:.5px;text-transform:uppercase;font-weight:600}
 .threshold-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .th-chip{font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:4px;background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.25);color:var(--acc)}
+.th-mem{color:var(--fg-mute);font-size:10px;opacity:.9}
+.th-mem[data-locked]{color:#cf7878}
 
 .query-card{border-color:rgba(91,140,255,.3)}
 .query-status{margin-top:10px;font-size:12px;color:var(--fg-dim);font-family:var(--mono)}
